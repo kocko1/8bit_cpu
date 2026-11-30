@@ -12,7 +12,7 @@ A single-board, through-hole PCB of the classic 8-bit breadboard computer (Ben E
 
 | Path | Contents |
 |---|---|
-| `8bit_computer.kicad_pro` / `.kicad_sch` / `.kicad_pcb` | KiCad 10 project: root sheet plus 10 module sheets, and a routed 4-layer PCB |
+| `8bit_computer.kicad_pro` / `.kicad_sch` / `.kicad_pcb` | KiCad 10 project: root sheet plus 10 module sheets, and a routed 2-layer PCB |
 | `0x_*.kicad_sch` | Clock, A/B registers, instruction register, ALU & flags, MAR, RAM, program counter, output, control logic |
 | `8bit_computer.kicad_sym`, `sym-lib-table` | Project symbols: 74LS189, 28C16, and a 74LS245 with bidirectional port pins |
 | `fab/` | JLCPCB Gerber + drill zip, BOM, schematic PDF, DRC and ERC reports |
@@ -22,10 +22,11 @@ A single-board, through-hole PCB of the classic 8-bit breadboard computer (Ben E
 
 ## Board
 
-- 4 layers, 1.6 mm: F.Cu and B.Cu for signals, In1.Cu a solid GND plane, In2.Cu a solid VCC plane
-- 358 × 457 mm, 286 parts, all through-hole (DIP sockets recommended), 4 × M3 mounting holes
-- Rules: JLCPCB 4-layer standard (0.2 mm track/space, 0.6/0.3 mm vias); power nets 0.5 mm
+- Rev 2: 2 layers, 1.6 mm. Signals and VCC (0.5 mm tracks) are routed on both sides, and GND is poured on both sides.
+- 267 × 334 mm, 286 parts, all through-hole (DIP sockets recommended), 4 × M3 mounting holes
+- Rules: JLCPCB 2-layer standard (0.2 mm track/space, 0.6/0.3 mm vias)
 - KiCad DRC: 0 errors, 0 warnings, 0 unconnected, schematic parity clean
+- Rev 1 (4 layers, 358 × 457 mm, with inner GND/VCC planes) is the same circuit in a larger layout. To rebuild it, run `build_pcb.py` and `place_pcb.py` without `--layers=2` / `--compact`.
 - ERC: 0 errors. The 4 warnings are the instruction register's unused 74LS245 inputs, which are tied to GND on purpose.
 - 5 V input on a 5.5 × 2.1 mm barrel jack with a power switch and LED
 
@@ -70,10 +71,11 @@ python scripts/build.py     # regenerate schematics (UUIDs are deterministic, so
 
 The PCB steps use KiCad's bundled Python:
 
-1. `build_pcb.py` creates the board from the netlist.
-2. `place_pcb.py` places the modules and adds the outline, holes, planes and silkscreen.
+1. `build_pcb.py --force --layers=2` creates the board from the netlist. Use a fresh board for every placement run.
+2. `place_pcb.py --compact --colw=110` places the modules and adds the outline, holes and silkscreen.
 3. Routing is done externally with [Freerouting](https://github.com/freerouting/freerouting) 2.5.0 through Specctra DSN/SES.
-4. `import_route.py`, then `fix_widths.py` / `fix_clearance.py` / `nudge_via.py`, then `finish_pcb.py`.
+4. `import_route.py`, then `fix_widths.py`, then `finish_pcb.py` (adds the GND pours).
+5. Run DRC, then `fix_thermals.py` / `fix_clearance.py` / `nudge_via.py` / `fix_silk.py` for anything it reports.
 
 Both `build_pcb.py` and `place_pcb.py` refuse to overwrite routed work without `--force`.
 

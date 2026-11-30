@@ -49,13 +49,32 @@ STACKUP = '''		(stackup
 '''
 
 
+STACKUP_2 = '''		(stackup
+			(layer "F.SilkS" (type "Top Silk Screen"))
+			(layer "F.Paste" (type "Top Solder Paste"))
+			(layer "F.Mask" (type "Top Solder Mask") (thickness 0.01))
+			(layer "F.Cu" (type "copper") (thickness 0.035))
+			(layer "dielectric 1" (type "core") (thickness 1.51) (material "FR4") (epsilon_r 4.5) (loss_tangent 0.02))
+			(layer "B.Cu" (type "copper") (thickness 0.035))
+			(layer "B.Mask" (type "Bottom Solder Mask") (thickness 0.01))
+			(layer "B.Paste" (type "Bottom Solder Paste"))
+			(layer "B.SilkS" (type "Bottom Silk Screen"))
+			(copper_finish "HAL lead-free")
+			(dielectric_constraints no)
+		)
+'''
+
+LAYERS = 2 if '--layers=2' in sys.argv else 4
+
+
 def add_stackup(path):
-    """pcbnew's SWIG API does not expose BOARD_STACKUP, so write the 1.6 mm 4-layer stackup into (setup)."""
+    """pcbnew's SWIG API does not expose BOARD_STACKUP, so write the 1.6 mm stackup into (setup)."""
     s = open(path, encoding='utf-8').read()
     if '(stackup' in s:
         return
     i = s.index('\t(setup\n') + len('\t(setup\n')
-    open(path, 'w', encoding='utf-8', newline='\n').write(s[:i] + STACKUP + s[i:])
+    st = STACKUP if LAYERS == 4 else STACKUP_2
+    open(path, 'w', encoding='utf-8', newline='\n').write(s[:i] + st + s[i:])
 
 
 def main():
@@ -66,12 +85,16 @@ def main():
     nets = sexp.find(sexp.find(net, 'nets')[0], 'net')
 
     board = pcbnew.CreateEmptyBoard()
-    # ---- 4-layer stack: F.Cu signal / In1.Cu GND plane / In2.Cu VCC plane / B.Cu signal
-    board.SetCopperLayerCount(4)
-    board.SetLayerName(pcbnew.In1_Cu, 'GND')
-    board.SetLayerName(pcbnew.In2_Cu, 'VCC')
-    board.SetLayerType(pcbnew.In1_Cu, pcbnew.LT_POWER)
-    board.SetLayerType(pcbnew.In2_Cu, pcbnew.LT_POWER)
+    if LAYERS == 4:
+        # ---- 4-layer stack: F.Cu signal / In1.Cu GND plane / In2.Cu VCC plane / B.Cu signal
+        board.SetCopperLayerCount(4)
+        board.SetLayerName(pcbnew.In1_Cu, 'GND')
+        board.SetLayerName(pcbnew.In2_Cu, 'VCC')
+        board.SetLayerType(pcbnew.In1_Cu, pcbnew.LT_POWER)
+        board.SetLayerType(pcbnew.In2_Cu, pcbnew.LT_POWER)
+    else:
+        # ---- 2-layer: signals + routed VCC on both sides, GND poured on both sides after routing
+        board.SetCopperLayerCount(2)
 
     # ---- JLCPCB 4-layer standard capability (conservative)
     ds = board.GetDesignSettings()

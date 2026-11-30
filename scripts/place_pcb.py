@@ -14,16 +14,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PCB = os.path.join(ROOT, '8bit_computer.kicad_pcb')
 mm, MM = pcbnew.FromMM, pcbnew.ToMM
 
-IC_GAP = 9.0       # routing channel between DIPs
-GAP = 3.0
-ROW_GAP = 5.0
-HEADER = 7.0       # module title band
-PAD = 3.0          # inner margin of a module box
+COMPACT = '--compact' in sys.argv
+IC_GAP = 6.5 if COMPACT else 9.0     # routing channel between DIPs
+GAP = 2.5 if COMPACT else 3.0
+ROW_GAP = 3.5 if COMPACT else 5.0
+HEADER = 5.5 if COMPACT else 7.0     # module title band
+PAD = 2.5 if COMPACT else 3.0        # inner margin of a module box
+COLW_ARG = [float(a.split('=')[1]) for a in sys.argv if a.startswith('--colw=')]
 
 TITLES = {
     '01_Clock_Module': 'CLOCK', '02_A_Register': 'A REGISTER', '03_B_Register': 'B REGISTER',
     '04_Instruction_Register': 'INSTRUCTION REGISTER', '05_ALU_and_Flags': 'ALU & FLAGS',
-    '06_MAR': 'MEMORY ADDRESS REGISTER', '07_RAM': 'RAM', '08_Program_Counter': 'PROGRAM COUNTER',
+    '06_MAR': 'MAR', '07_RAM': 'RAM', '08_Program_Counter': 'PROGRAM COUNTER',
     '09_Output_Register': 'OUTPUT', '10_Control_Logic': 'CONTROL LOGIC & MICROCODE',
     'POWER': '5V POWER', 'BUS': 'BUS',
 }
@@ -123,17 +125,22 @@ def layout_module(name, fps, x, y, width, board):
         if cap:
             put(cap, px, py)
             used.add(cap.GetReference())
-    fl.newrow()
+
+    def group_break(need):
+        """Start a new row unless compact mode can fit the whole next group on this row."""
+        if not COMPACT or fl.cx + need > fl.x0 + fl.w:
+            fl.newrow()
+
     # --- displays in a neat row
     disp = sorted([f for f in fps if f.GetFPIDAsString().startswith('Display')], key=lambda f: f.GetReference())
+    group_break(sum(bbox(f)[2] + 4.0 for f in disp))
     for f in disp:
         w, h = bbox(f)[2:]
         px, py = fl.add(w, h, gap=4.0)
         put(f, px, py)
         used.add(f.GetReference())
-    fl.newrow()
-    # --- LED bank(s): LED on top, its resistor vertical underneath
-    ledrow_start = len(leds)
+    # --- LED bank(s): LED on top, its resistor vertical underneath (kept together on one row)
+    group_break(min(len(leds) * 5.3, fl.w))
     for d in leds:
         r = pair.get(d.GetReference())
         d.SetOrientationDegrees(0)
@@ -148,7 +155,7 @@ def layout_module(name, fps, x, y, width, board):
         if r:
             put(r, px + (max(dw, rw) - rw) / 2, py + dh + 1.0)
             used.add(r.GetReference())
-    fl.newrow()
+    group_break(12.0)
     # --- everything else (switches, pots, timing parts, pull-downs, decoupling extras)
     rest = [f for f in fps if f.GetReference() not in used and not f.GetReference().startswith('H')]
     order = {'S': 0, 'R': 2, 'C': 3}
@@ -222,9 +229,10 @@ def main():
     root = {f.GetReference(): f for f in mods.pop('ROOT')}
 
     OX, OY = 10.0, 10.0        # board origin offset in the KiCad canvas
-    M = 9.0                    # edge margin (mounting holes live here)
-    COLW = 150.0
-    SPINE = 34.0
+    M = 7.0 if COMPACT else 9.0            # edge margin (mounting holes live here)
+    COLW = COLW_ARG[0] if COLW_ARG else (118.0 if COMPACT else 150.0)
+    SPINE = 27.0 if COMPACT else 34.0
+    two_layer = board.GetCopperLayerCount() == 2
     LX = OX + M
     SX = LX + COLW + 3
     RX = SX + SPINE + 3
@@ -308,13 +316,15 @@ def main():
         r = board.FindFootprintByReference('R%d' % (76 + k))
         l, t, w, h = bbox(r)
         silk_text(board, name, l + w / 2, t + h + 1.5, 1.2, bold=True)
-    silk_text(board, '8-BIT BREADBOARD COMPUTER  -  PCB EDITION  rev 1.0', OX + W / 2, OY + H - 3.0, 2.0, bold=True)
+    rev = 'rev 2.0' if two_layer else 'rev 1.0'
+    silk_text(board, '8-BIT BREADBOARD COMPUTER  -  PCB EDITION  ' + rev, OX + W / 2, OY + H - 2.6, 1.8, bold=True)
 
-    # ---- planes: In1.Cu = GND, In2.Cu = VCC (whole board)
-    zones = [plane(board, pcbnew.In1_Cu, 'GND', OX + 0.5, OY + 0.5, OX + W - 0.5, OY + H - 0.5),
-             plane(board, pcbnew.In2_Cu, 'VCC', OX + 0.5, OY + 0.5, OX + W - 0.5, OY + H - 0.5)]
-    filler = pcbnew.ZONE_FILLER(board)
-    filler.Fill(board.Zones())
+    if not two_layer:
+        # ---- planes: In1.Cu = GND, In2.Cu = VCC (whole board)
+        plane(board, pcbnew.In1_Cu, 'GND', OX + 0.5, OY + 0.5, OX + W - 0.5, OY + H - 0.5)
+        plane(board, pcbnew.In2_Cu, 'VCC', OX + 0.5, OY + 0.5, OX + W - 0.5, OY + H - 0.5)
+        pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+    # (2-layer: GND is poured on F.Cu and B.Cu by finish_pcb.py after routing)
     pcbnew.SaveBoard(PCB, board)
     print('board %.1f x %.1f mm' % (W, H))
 
