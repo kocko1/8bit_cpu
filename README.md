@@ -1,6 +1,6 @@
 # 8bit_cpu
 
-A PCB version of the Ben Eater 8-bit breadboard computer.
+A PCB version of the Ben Eater 8-bit breadboard computer. Simulator made by claude.
 
 A single-board, through-hole PCB of the classic 8-bit breadboard computer (Ben Eater style: 74LS logic, 16 bytes of RAM, EEPROM microcode, 4-digit display). The design ships with a netlist-level simulator and an animated visualiser.
 
