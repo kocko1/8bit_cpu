@@ -1,0 +1,436 @@
+<title>8-Bit Board Live Trace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: the board's own floorplan — left column, bus spine, right column, control logic across the bottom */
+:root {
+  --bg: #eef1ec;
+  --panel: #fbfcf9;
+  --ink: #18211b;
+  --muted: #5e6b62;
+  --line: #cdd5cc;
+  --copper: #a8652a;
+  --copper-soft: #f1dfcc;
+  --drive: #c9541c;
+  --load: #1f6fb2;
+  --led-off: #d8ddd5;
+  --led-red: #e0352b;
+  --led-green: #1fa64a;
+  --led-blue: #2f6fe0;
+  --led-yellow: #e2a400;
+  --seg-on: #e0352b;
+  --seg-off: #e6d7d4;
+  --seg-bg: #241d1d;
+  --glow: 0 0 0 transparent;
+  --f-display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1712; --panel: #13211a; --ink: #e3ebe4; --muted: #8fa396; --line: #26382d;
+    --copper: #d79a5c; --copper-soft: #3a2a1b; --drive: #f07b45; --load: #5aa7ec;
+    --led-off: #22322a; --led-red: #ff4a3d; --led-green: #39d26b; --led-blue: #5b93ff; --led-yellow: #ffc21a;
+    --seg-on: #ff4a3d; --seg-off: #3a2422; --seg-bg: #0a0606; --glow: 0 0 8px currentColor;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1712; --panel: #13211a; --ink: #e3ebe4; --muted: #8fa396; --line: #26382d;
+  --copper: #d79a5c; --copper-soft: #3a2a1b; --drive: #f07b45; --load: #5aa7ec;
+  --led-off: #22322a; --led-red: #ff4a3d; --led-green: #39d26b; --led-blue: #5b93ff; --led-yellow: #ffc21a;
+  --seg-on: #ff4a3d; --seg-off: #3a2422; --seg-bg: #0a0606; --glow: 0 0 8px currentColor;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 14px; line-height: 1.45;
+  padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; }
+h1, h2, h3 { font-family: var(--f-display); margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(22px, 3vw, 30px); letter-spacing: .01em; }
+.sub { color: var(--muted); max-width: 70ch; margin: 4px 0 0; }
+
+/* ---- transport */
+.transport {
+  display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
+}
+.progs { display: flex; flex-wrap: wrap; gap: 6px; }
+button, .seg-btn {
+  font: 600 13px var(--f-body); color: var(--ink); background: transparent; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 7px; padding: 7px 11px; min-height: 34px;
+}
+button:hover { border-color: var(--copper); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--copper); outline-offset: 2px; }
+button[aria-pressed="true"] { background: var(--copper-soft); border-color: var(--copper); }
+.ctl { display: flex; gap: 6px; align-items: center; }
+.ctl button { min-width: 40px; font-family: var(--f-mono); }
+#play { min-width: 76px; background: var(--copper); color: #fff; border-color: var(--copper); }
+.speed { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 12px; }
+.speed input { width: 120px; accent-color: var(--copper); }
+.scrub { flex: 1 1 220px; display: flex; gap: 8px; align-items: center; min-width: 0; }
+.scrub input { width: 100%; accent-color: var(--copper); }
+.counter { font: 500 12px var(--f-mono); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* ---- narration */
+.narr {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center;
+  background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--copper);
+  border-radius: 10px; padding: 12px 16px;
+}
+.tstate { display: flex; gap: 4px; }
+.tstate span {
+  font: 600 12px var(--f-mono); padding: 4px 7px; border-radius: 5px; border: 1px solid var(--line); color: var(--muted);
+}
+.tstate span.on { background: var(--led-green); border-color: var(--led-green); color: #fff; }
+.say { min-width: 0; }
+.say .what { font-family: var(--f-display); font-size: 17px; font-weight: 600; }
+.say .how { color: var(--muted); font-size: 13px; }
+.phase { font: 600 12px var(--f-mono); text-align: right; color: var(--muted); }
+.phase b { display: block; font-size: 13px; color: var(--ink); }
+
+/* ---- board */
+.board { display: grid; grid-template-columns: 1fr 112px 1fr; gap: 14px; align-items: start; }
+.col { display: grid; gap: 12px; min-width: 0; }
+.mod {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 11px 13px 12px;
+  position: relative; transition: border-color .15s, box-shadow .15s; min-width: 0;
+}
+.mod.drive { border-color: var(--drive); box-shadow: 0 0 0 2px color-mix(in srgb, var(--drive) 35%, transparent); }
+.mod.load  { border-color: var(--load);  box-shadow: 0 0 0 2px color-mix(in srgb, var(--load) 35%, transparent); }
+.mh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.mh h3 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+.tag { font: 600 11px var(--f-mono); padding: 2px 6px; border-radius: 4px; visibility: hidden; white-space: nowrap; }
+.mod.drive .tag.t-drive { visibility: visible; background: var(--drive); color: #fff; }
+.mod.load .tag.t-load { visibility: visible; background: var(--load); color: #fff; }
+.tags { display: flex; gap: 4px; }
+.tags .tag { display: none; }
+.mod.drive .tags .t-drive, .mod.load .tags .t-load { display: inline-block; }
+.row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.leds { display: flex; gap: 5px; }
+.led {
+  width: 14px; height: 14px; border-radius: 50%; background: var(--led-off);
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); color: var(--led-off);
+}
+.led.on { box-shadow: var(--glow), inset 0 -2px 3px rgba(0,0,0,.25); }
+.led.red.on { background: var(--led-red); color: var(--led-red); }
+.led.green.on { background: var(--led-green); color: var(--led-green); }
+.led.blue.on { background: var(--led-blue); color: var(--led-blue); }
+.led.yellow.on { background: var(--led-yellow); color: var(--led-yellow); }
+.val { font: 500 13px var(--f-mono); font-variant-numeric: tabular-nums; color: var(--muted); }
+.val b { color: var(--ink); font-weight: 600; font-size: 15px; }
+.note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.flags { display: flex; gap: 14px; margin-top: 8px; font: 600 12px var(--f-mono); color: var(--muted); }
+.flags span { display: inline-flex; gap: 6px; align-items: center; }
+
+/* clock strip */
+.wave { width: 100%; height: 34px; display: block; }
+.wave path { fill: none; stroke: var(--copper); stroke-width: 2; }
+.wave .now { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 2 2; }
+.halt { font: 700 11px var(--f-mono); color: var(--led-red); visibility: hidden; }
+.halt.on { visibility: visible; }
+
+/* RAM table */
+.ram { width: 100%; border-collapse: collapse; font: 12px var(--f-mono); font-variant-numeric: tabular-nums; }
+.ram td { padding: 2px 5px; border-top: 1px solid var(--line); white-space: nowrap; }
+.ram td:first-child { color: var(--muted); width: 2.6em; }
+.ram td.bits { letter-spacing: .06em; }
+.ram td.asm { color: var(--muted); }
+.ram tr.sel td { background: var(--copper-soft); }
+.ram tr.sel td:first-child { color: var(--copper); font-weight: 600; }
+.ram tr.flash td { background: color-mix(in srgb, var(--load) 25%, transparent); }
+.ramwrap { overflow-x: auto; max-height: 300px; overflow-y: auto; }
+
+/* bus spine */
+.bus {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 8px;
+  display: grid; justify-items: center; gap: 8px; position: sticky; top: env(safe-area-inset-top, 0px);
+}
+.bus h3 { font-size: 12px; letter-spacing: .1em; }
+.lanes { display: flex; gap: 4px; height: 420px; }
+.lane { width: 7px; border-radius: 4px; background: var(--led-off); transition: background .12s; }
+.lane.on { background: var(--copper); }
+.bus.active .lane.on { background: var(--drive); }
+.lanes-lbl { display: flex; gap: 4px; font: 9px var(--f-mono); color: var(--muted); }
+.lanes-lbl span { width: 7px; text-align: center; }
+.busval { font: 600 15px var(--f-mono); text-align: center; font-variant-numeric: tabular-nums; }
+.busval small { display: block; font-size: 11px; color: var(--muted); font-weight: 500; }
+.busfrom { font: 600 11px var(--f-mono); color: var(--drive); text-align: center; min-height: 2.6em; }
+
+/* seven segment */
+.display { display: flex; gap: 6px; background: var(--seg-bg); padding: 10px 12px; border-radius: 8px; width: max-content; max-width: 100%; }
+.digit { width: 34px; height: 58px; }
+.digit polygon { fill: var(--seg-off); }
+.digit polygon.on { fill: var(--seg-on); }
+
+/* control word */
+.cw { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 6px; }
+.cwbit { display: grid; justify-items: center; gap: 4px; }
+.cwbit span { font: 600 11px var(--f-mono); color: var(--muted); }
+.cwbit.on span { color: var(--ink); }
+.cwbit .led { width: 16px; height: 16px; }
+.cwsplit { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 8px; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 5px; }
+.foot { color: var(--muted); font-size: 12px; max-width: 80ch; }
+
+@media (max-width: 860px) {
+  .board { grid-template-columns: 1fr; }
+  .bus { position: static; grid-template-columns: auto 1fr; justify-items: start; align-items: center; order: -1; }
+  .lanes { height: auto; flex-direction: column; width: 100%; gap: 3px; }
+  .lane { width: 100%; height: 6px; }
+  .lanes-lbl { display: none; }
+  .narr { grid-template-columns: 1fr; }
+  .phase { text-align: left; }
+  .cw { grid-template-columns: repeat(8, minmax(0, 1fr)); row-gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>8-Bit Board Live Trace</h1>
+    <p class="sub">Your board running real programs, half a clock cycle at a time. Every LED, bus line and digit comes from a trace recorded by simulating the board's own netlist: the same wiring the PCB was routed from.</p>
+  </header>
+
+  <section class="transport" aria-label="Playback">
+    <div class="progs" id="progs" role="group" aria-label="Program"></div>
+    <div class="ctl">
+      <button id="back" title="Back half a clock (←)" aria-label="Back half a clock">◀︎</button>
+      <button id="play" aria-label="Play">Play</button>
+      <button id="fwd" title="Forward half a clock (→)" aria-label="Forward half a clock">▶︎</button>
+      <button id="restart" title="Restart" aria-label="Restart">↺</button>
+    </div>
+    <label class="speed" for="speed">Speed <input id="speed" type="range" min="1" max="30" value="4"> <span id="speedv">4 Hz</span></label>
+    <div class="scrub"><input id="scrub" type="range" min="0" max="1" value="0" aria-label="Position in trace"><span class="counter" id="counter"></span></div>
+  </section>
+
+  <section class="narr" aria-live="polite">
+    <div class="tstate" id="tstate"></div>
+    <div class="say"><div class="what" id="what"></div><div class="how" id="how"></div></div>
+    <div class="phase" id="phase"></div>
+  </section>
+
+  <section class="board">
+    <div class="col">
+      <div class="mod" id="m-clock">
+        <div class="mh"><h3>Clock</h3><span class="halt" id="halt">HALTED</span></div>
+        <svg class="wave" id="wave" viewBox="0 0 240 34" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="note">U1 555 → U5/U6 gating. The HLT control line stops it.</div>
+      </div>
+      <div class="mod" id="m-mar">
+        <div class="mh"><h3>Memory address</h3><div class="tags"><span class="tag t-load">← MI</span></div></div>
+        <div class="row"><div class="leds" id="l-mar"></div><div class="val" id="v-mar"></div></div>
+      </div>
+      <div class="mod" id="m-ram">
+        <div class="mh"><h3>RAM · 16 bytes</h3><div class="tags"><span class="tag t-drive">RO →</span><span class="tag t-load">← RI</span></div></div>
+        <div class="row"><div class="leds" id="l-ram"></div><div class="val" id="v-ram"></div></div>
+        <div class="ramwrap" style="margin-top:8px"><table class="ram" id="ramt"></table></div>
+      </div>
+      <div class="mod" id="m-ir">
+        <div class="mh"><h3>Instruction register</h3><div class="tags"><span class="tag t-drive">IO →</span><span class="tag t-load">← II</span></div></div>
+        <div class="row"><div class="leds" id="l-ir"></div><div class="val" id="v-ir"></div></div>
+        <div class="note">Blue: opcode to control logic. Yellow: operand, can go back onto the bus.</div>
+      </div>
+    </div>
+
+    <div class="bus" id="bus">
+      <h3>BUS</h3>
+      <div><div class="lanes" id="lanes"></div><div class="lanes-lbl" id="laneslbl"></div></div>
+      <div><div class="busval" id="busval"></div><div class="busfrom" id="busfrom"></div></div>
+    </div>
+
+    <div class="col">
+      <div class="mod" id="m-pc">
+        <div class="mh"><h3>Program counter</h3><div class="tags"><span class="tag t-drive">CO →</span><span class="tag t-load">← J</span></div></div>
+        <div class="row"><div class="leds" id="l-pc"></div><div class="val" id="v-pc"></div></div>
+      </div>
+      <div class="mod" id="m-a">
+        <div class="mh"><h3>A register</h3><div class="tags"><span class="tag t-drive">AO →</span><span class="tag t-load">← AI</span></div></div>
+        <div class="row"><div class="leds" id="l-a"></div><div class="val" id="v-a"></div></div>
+      </div>
+      <div class="mod" id="m-alu">
+        <div class="mh"><h3>ALU &amp; flags</h3><div class="tags"><span class="tag t-drive">EO →</span></div></div>
+        <div class="row"><div class="leds" id="l-alu"></div><div class="val" id="v-alu"></div></div>
+        <div class="flags"><span><i class="led green" id="f-cf"></i>CF carry</span><span><i class="led green" id="f-zf"></i>ZF zero</span><span id="f-op"></span></div>
+      </div>
+      <div class="mod" id="m-b">
+        <div class="mh"><h3>B register</h3><div class="tags"><span class="tag t-load">← BI</span></div></div>
+        <div class="row"><div class="leds" id="l-b"></div><div class="val" id="v-b"></div></div>
+      </div>
+      <div class="mod" id="m-out">
+        <div class="mh"><h3>Output</h3><div class="tags"><span class="tag t-load">← OI</span></div></div>
+        <div class="display" id="disp" role="img"></div>
+        <div class="note" id="v-out"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mod" id="m-ctl">
+    <div class="mh"><h3>Control word · microcode EEPROMs U47 + U52</h3></div>
+    <div class="cw" id="cw"></div>
+    <div class="cwsplit"><span>U47: HLT MI RI RO IO II AI AO</span><span>U52: EO SU BI OI CE CO J FI</span></div>
+  </section>
+
+  <div class="legend">
+    <span><i style="background:var(--drive)"></i>Drives the bus this step</span>
+    <span><i style="background:var(--load)"></i>Loads from the bus on the next rising clock edge</span>
+    <span>Keys: Space play/pause, ← → step</span>
+  </div>
+  <p class="foot">Each program was entered through the simulated front panel (RUN/PROG switch, address and data DIP switches, WRITE button), then reset and clocked. The trace is logic only: it shows what the wiring does, not propagation delays or analog behaviour.</p>
+</div>
+
+<script>
+const TRACE = /*__TRACE__*/[];
+const CW = ['HLT','MI','RI','RO','IO','II','AI','AO','EO','SU','BI','OI','CE','CO','J','FI'];
+const OPS = {0:'NOP',1:'LDA',2:'ADD',3:'SUB',4:'STA',5:'LDI',6:'JMP',7:'JC',8:'JZ',14:'OUT',15:'HLT'};
+const HAS_ARG = new Set(['LDA','ADD','SUB','STA','LDI','JMP','JC','JZ']);
+const NAMES = {CO:'program counter', RO:'RAM', IO:'instruction operand', AO:'A register', EO:'ALU sum',
+  MI:'memory address register', RI:'RAM', II:'instruction register', AI:'A register', BI:'B register', OI:'output display', J:'program counter (jump)'};
+const DRIVERS = {CO:'m-pc', RO:'m-ram', IO:'m-ir', AO:'m-a', EO:'m-alu'};
+const LOADERS = {MI:'m-mar', RI:'m-ram', II:'m-ir', AI:'m-a', BI:'m-b', OI:'m-out', J:'m-pc'};
+const $ = id => document.getElementById(id);
+
+function ledRow(el, n, color) {
+  el.innerHTML = '';
+  const out = [];
+  for (let i = 0; i < n; i++) { const d = document.createElement('i'); d.className = 'led ' + (typeof color === 'function' ? color(i) : color); el.appendChild(d); out.push(d); }
+  return out; // index 0 = MSB on the left, like the board
+}
+function setLeds(arr, v) { const n = arr.length; arr.forEach((d, i) => d.classList.toggle('on', !!((v >> (n - 1 - i)) & 1))); }
+const bin = (v, n) => v.toString(2).padStart(n, '0');
+const hex = (v, n) => v.toString(16).toUpperCase().padStart(n, '0');
+const fmt = (v, n) => `<b>${v}</b> · ${bin(v, n)} · 0x${hex(v, Math.ceil(n / 4))}`;
+function dis(w) { const op = OPS[w >> 4] || '—'; return HAS_ARG.has(op) ? `${op} ${w & 15}` : op; }
+
+const L = {
+  mar: ledRow($('l-mar'), 4, 'yellow'), ram: ledRow($('l-ram'), 8, 'red'), ir: ledRow($('l-ir'), 8, i => i < 4 ? 'blue' : 'yellow'),
+  pc: ledRow($('l-pc'), 4, 'green'), a: ledRow($('l-a'), 8, 'red'), alu: ledRow($('l-alu'), 8, 'red'), b: ledRow($('l-b'), 8, 'red'),
+};
+// bus lanes: BUS_7 .. BUS_0 left to right
+const lanes = [];
+for (let i = 7; i >= 0; i--) { const d = document.createElement('div'); d.className = 'lane'; $('lanes').appendChild(d); lanes.push(d);
+  const s = document.createElement('span'); s.textContent = i; $('laneslbl').appendChild(s); }
+// control word LEDs
+const cwLeds = CW.map(n => { const b = document.createElement('div'); b.className = 'cwbit';
+  b.innerHTML = `<i class="led blue"></i><span>${n}</span>`; $('cw').appendChild(b); return b; });
+// T-state chips
+const tChips = [0,1,2,3,4].map(t => { const s = document.createElement('span'); s.textContent = 'T' + t; $('tstate').appendChild(s); return s; });
+// RAM table
+const ramRows = [];
+for (let a = 0; a < 16; a++) { const tr = document.createElement('tr'); tr.innerHTML = `<td>${a}</td><td class="bits"></td><td class="dec"></td><td class="asm"></td>`; $('ramt').appendChild(tr); ramRows.push(tr); }
+// 7-segment digits: segments a..g
+const SEG_PTS = {
+  a: '6,2 28,2 24,7 10,7', b: '29,4 32,7 32,27 29,29 25,26 25,9', c: '29,31 32,33 32,53 29,56 25,52 25,34',
+  d: '6,58 28,58 24,53 10,53', e: '5,31 9,34 9,52 5,56 2,53 2,33', f: '5,4 9,9 9,26 5,29 2,27 2,7', g: '6,30 10,27 24,27 28,30 24,33 10,33',
+};
+const CHAR_SEGS = {'0':'abcdef','1':'bc','2':'abdeg','3':'abcdg','4':'bcfg','5':'acdfg','6':'acdefg','7':'abc','8':'abcdefg','9':'abcdfg','-':'g',' ':''};
+const digits = [0,1,2,3].map(() => { const ns = 'http://www.w3.org/2000/svg'; const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 34 60'); svg.setAttribute('class', 'digit'); const segs = {};
+  for (const [k, p] of Object.entries(SEG_PTS)) { const pg = document.createElementNS(ns, 'polygon'); pg.setAttribute('points', p); svg.appendChild(pg); segs[k] = pg; }
+  $('disp').appendChild(svg); return segs; });
+
+let prog = 0, idx = 0, timer = null, hz = 4;
+const progBtns = TRACE.map((p, i) => { const b = document.createElement('button'); b.textContent = p.title; b.title = p.blurb;
+  b.addEventListener('click', () => { load(i); }); $('progs').appendChild(b); return b; });
+
+function load(i) {
+  prog = i; idx = 0; stop();
+  progBtns.forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));
+  $('scrub').max = TRACE[i].frames.length - 1;
+  const lst = new Map(TRACE[i].listing.map(l => [l.addr, l]));
+  ramRows.forEach((tr, a) => { const l = lst.get(a); tr.querySelector('.asm').textContent = l ? (l.data ? 'data' : l.text) : ''; });
+  render();
+}
+
+function describe(f, cw, op) {
+  const on = n => !!(cw & (1 << (15 - CW.indexOf(n))));
+  const drivers = Object.keys(DRIVERS).filter(on);
+  const loaders = Object.keys(LOADERS).filter(on);
+  const instr = dis(f.ir);
+  let what, how;
+  if (on('HLT')) { what = 'HLT · stop the clock'; how = 'The HLT line gates the clock off in the clock module; the program has finished.'; }
+  else if (f.step === 0) { what = 'Fetch · program counter → memory address'; how = `CO puts PC = ${f.pc} on the bus and MI latches it into the memory address register.`; }
+  else if (f.step === 1) { what = 'Fetch · RAM → instruction register, count'; how = `RO puts the instruction at address ${f.mar} on the bus, II latches it, and CE advances the program counter.`; }
+  else if (!drivers.length && !loaders.length) { what = `${instr} · idle step`; how = 'No control lines active. Unused microsteps run until the step counter resets after T4.'; }
+  else {
+    const from = drivers.map(d => NAMES[d]).join(' + ') || 'nothing';
+    const to = loaders.map(d => NAMES[d]).join(', ') || 'nothing';
+    what = `${instr} · ${from} → ${to}`;
+    const extras = [];
+    if (on('SU')) extras.push('SU makes the ALU subtract (B is inverted, carry-in = 1)');
+    if (on('FI')) extras.push('FI stores the carry and zero flags');
+    if (on('J')) extras.push('J loads the program counter, so the next fetch comes from the new address');
+    how = `Bus carries ${f.bus}.` + (extras.length ? ' ' + extras.join('; ') + '.' : '');
+  }
+  return {what, how, drivers, loaders};
+}
+
+function render() {
+  const P = TRACE[prog], F = P.frames, f = F[idx];
+  const cw = f.cw, on = n => !!(cw & (1 << (15 - CW.indexOf(n))));
+  setLeds(L.mar, f.mar); $('v-mar').innerHTML = fmt(f.mar, 4);
+  setLeds(L.ram, f.ram[f.mar]); $('v-ram').innerHTML = `[${f.mar}] = ` + fmt(f.ram[f.mar], 8);
+  setLeds(L.ir, f.ir); $('v-ir').innerHTML = `<b>${dis(f.ir)}</b> · ${bin(f.ir >> 4, 4)} ${bin(f.ir & 15, 4)}`;
+  setLeds(L.pc, f.pc); $('v-pc').innerHTML = fmt(f.pc, 4);
+  setLeds(L.a, f.a); $('v-a').innerHTML = fmt(f.a, 8);
+  setLeds(L.alu, f.sum); $('v-alu').innerHTML = fmt(f.sum, 8);
+  setLeds(L.b, f.b); $('v-b').innerHTML = fmt(f.b, 8);
+  $('f-cf').classList.toggle('on', !!f.cf); $('f-zf').classList.toggle('on', !!f.zf);
+  $('f-op').textContent = on('SU') ? 'A − B' : 'A + B';
+  lanes.forEach((d, i) => d.classList.toggle('on', !!((f.bus >> (7 - i)) & 1)));
+  $('busval').innerHTML = `${f.bus}<small>${bin(f.bus, 8)}</small>`;
+  // RAM table
+  const prev = idx > 0 ? F[idx - 1].ram : f.ram;
+  ramRows.forEach((tr, a) => { const w = f.ram[a];
+    tr.querySelector('.bits').textContent = bin(w, 8); tr.querySelector('.dec').textContent = w;
+    tr.classList.toggle('sel', a === f.mar); tr.classList.toggle('flash', w !== prev[a]); });
+  // display
+  const s = (f.disp || '').padStart(4, ' ').slice(-4);
+  digits.forEach((segs, i) => { const on7 = CHAR_SEGS[s[i]] ?? ''; for (const k in segs) segs[k].classList.toggle('on', on7.includes(k)); });
+  $('disp').setAttribute('aria-label', 'Display shows ' + s.trim());
+  $('v-out').textContent = `Output register = ${f.out}`;
+  // control word, T-state
+  cwLeds.forEach((b, i) => { const v = !!(cw & (1 << (15 - i))); b.classList.toggle('on', v); b.querySelector('.led').classList.toggle('on', v); });
+  tChips.forEach((c, t) => c.classList.toggle('on', t === f.step));
+  // drivers / loaders
+  const d = describe(f, cw);
+  document.querySelectorAll('.mod').forEach(m => m.classList.remove('drive', 'load'));
+  d.drivers.forEach(n => $(DRIVERS[n]).classList.add('drive'));
+  d.loaders.forEach(n => $(LOADERS[n]).classList.add('load'));
+  $('bus').classList.toggle('active', d.drivers.length > 0);
+  $('busfrom').textContent = d.drivers.length ? d.drivers.join('+') + ' → ' + (d.loaders.filter(x => x !== 'J' || true).join(', ') || '—') : 'idle (pulled low)';
+  $('what').textContent = d.what; $('how').textContent = d.how;
+  const halted = on('HLT');
+  $('halt').classList.toggle('on', halted);
+  $('phase').innerHTML = f.clk ? '<b>Clock high</b>registers latched' : (idx === 0 ? '<b>After reset</b>clock low' : '<b>Clock low</b>step set up, bus driven');
+  // clock waveform: last 24 half-cycles
+  const N = 24, start = Math.max(0, idx - N + 1); let dpath = '', x = 0; const w = 240 / N;
+  for (let k = start; k <= idx; k++) { const y = F[k].clk ? 4 : 30; dpath += (k === start ? `M${x},${y}` : `L${x},${y}`) + `L${x + w},${y}`; x += w; }
+  $('wave').innerHTML = `<path d="${dpath}"></path><line class="now" x1="${x}" x2="${x}" y1="0" y2="34"></line>`;
+  $('scrub').value = idx;
+  $('counter').textContent = `${idx + 1} / ${F.length} · clock ${Math.floor((idx + 1) / 2)}`;
+}
+
+function step(d) { const n = TRACE[prog].frames.length; idx = Math.min(n - 1, Math.max(0, idx + d)); render(); if (idx === n - 1) stop(); }
+function play() { if (idx >= TRACE[prog].frames.length - 1) idx = 0; stop(); timer = setInterval(() => step(1), 1000 / hz); $('play').textContent = 'Pause'; $('play').setAttribute('aria-label', 'Pause'); }
+function stop() { clearInterval(timer); timer = null; $('play').textContent = 'Play'; $('play').setAttribute('aria-label', 'Play'); }
+$('play').addEventListener('click', () => timer ? stop() : play());
+$('fwd').addEventListener('click', () => { stop(); step(1); });
+$('back').addEventListener('click', () => { stop(); step(-1); });
+$('restart').addEventListener('click', () => { stop(); idx = 0; render(); });
+$('scrub').addEventListener('input', e => { stop(); idx = +e.target.value; render(); });
+$('speed').addEventListener('input', e => { hz = +e.target.value; $('speedv').textContent = hz + ' Hz'; if (timer) play(); });
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === ' ') { e.preventDefault(); timer ? stop() : play(); }
+  else if (e.key === 'ArrowRight') { stop(); step(1); }
+  else if (e.key === 'ArrowLeft') { stop(); step(-1); }
+});
+load(0);
+idx = 6; render();   // open on a meaningful step: LDA moving RAM into A
+</script>

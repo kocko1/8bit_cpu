@@ -1,0 +1,48 @@
+ERC report (2026-11-30T20:37:47, Encoding UTF8)
+Report includes: Errors, Warnings
+
+***** Sheet /
+
+***** Sheet /01_Clock_Module/
+
+***** Sheet /02_A_Register/
+
+***** Sheet /03_B_Register/
+
+***** Sheet /04_Instruction_Register/
+[pin_to_pin]: Pins of type Bidirectional and Power output are connected
+    ; warning
+    @(62.23 mm, 72.39 mm): Symbol U13 Pin 6 [A4, Bidirectional, Line]
+    @(152.40 mm, 260.35 mm): Symbol #FLG029 Pin 1 [Power output, Line]
+[pin_to_pin]: Pins of type Bidirectional and Power output are connected
+    ; warning
+    @(62.23 mm, 74.93 mm): Symbol U13 Pin 7 [A5, Bidirectional, Line]
+    @(152.40 mm, 260.35 mm): Symbol #FLG029 Pin 1 [Power output, Line]
+[pin_to_pin]: Pins of type Bidirectional and Power output are connected
+    ; warning
+    @(62.23 mm, 77.47 mm): Symbol U13 Pin 8 [A6, Bidirectional, Line]
+    @(152.40 mm, 260.35 mm): Symbol #FLG029 Pin 1 [Power output, Line]
+[pin_to_pin]: Pins of type Bidirectional and Power output are connected
+    ; warning
+    @(62.23 mm, 80.01 mm): Symbol U13 Pin 9 [A7, Bidirectional, Line]
+    @(152.40 mm, 260.35 mm): Symbol #FLG029 Pin 1 [Power output, Line]
+
+***** Sheet /05_ALU_and_Flags/
+
+***** Sheet /06_MAR/
+
+***** Sheet /07_RAM/
+
+***** Sheet /08_Program_Counter/
+
+***** Sheet /09_Output_Register/
+
+***** Sheet /10_Control_Logic/
+
+ ** ERC messages: 4  Errors 0  Warnings 4
+
+ ** Ignored checks:
+    - Global label only appears once in the schematic
+    - Four connection points are joined together
+    - SPICE model issue
+    - Assigned footprint doesn't match footprint filters

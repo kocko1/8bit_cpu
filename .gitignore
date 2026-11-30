@@ -1,0 +1,15 @@
+# KiCad local/session files
+*.kicad_prl
+*.lck
+~*.lck
+fp-info-cache
+*-backups/
+_autosave-*
+*.bak
+
+# build scratch (published copies live in fab/ and sim/)
+output/
+
+# Python
+__pycache__/
+*.pyc
