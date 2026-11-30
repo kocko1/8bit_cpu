@@ -61,6 +61,16 @@ python scripts/make_site.py # rebuilds docs/index.html from the trace
 
 It needs only Python 3, because `sim/8bit_computer.net` is committed. It checks logic and wiring, not timing or analog behaviour (555 frequencies, LED current, propagation delays).
 
+**Testing the routed board itself.** `sim/pcb_netlist.py` reads every pad's net from `8bit_computer.kicad_pcb` and writes `sim/pcb_board.net`; the tests can then run against the board file instead of the schematic. It needs KiCad's Python:
+
+```
+"%LOCALAPPDATA%/Programs/KiCad/10.0/bin/python.exe" sim/pcb_netlist.py
+set SIM_NETLIST=sim/pcb_board.net
+python sim/run_tests.py
+```
+
+On rev 2 the board's 1,250 pad connections match the schematic exactly, and all three programs pass on them.
+
 ## Rebuild the design
 
 The schematics are generated, so edit `scripts/modules.py`, `modules2.py` and `build.py`, not the `.kicad_sch` files. Then run:

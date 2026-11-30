@@ -17,6 +17,8 @@ import roms  # noqa: E402
 NETLIST = os.path.join(os.path.dirname(HERE), 'output', '8bit_computer.net')
 if not os.path.exists(NETLIST):      # fresh clone: use the netlist committed next to the simulator
     NETLIST = os.path.join(HERE, '8bit_computer.net')
+if os.environ.get('SIM_NETLIST'):     # e.g. sim/pcb_board.net to test the routed board itself
+    NETLIST = os.environ['SIM_NETLIST']
 
 # which ROM goes in which socket (identified from the board: A7 tie selects the control byte)
 SEG_ORDER = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'DP']
