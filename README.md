@@ -80,3 +80,4 @@ Both `build_pcb.py` and `place_pcb.py` refuse to overwrite routed work without `
 ## Credits
 
 The architecture follows Ben Eater's 8-bit breadboard computer series. This repository is an independent PCB layout and simulation of that design.
+https://eater.net/8bit
