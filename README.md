@@ -89,6 +89,17 @@ The PCB steps use KiCad's bundled Python:
 
 Both `build_pcb.py` and `place_pcb.py` refuse to overwrite routed work without `--force`.
 
+## License
+
+You're free to use, modify, build, sell and build on top of this project. It is licensed in two parts:
+
+| What | License | File |
+|---|---|---|
+| **Hardware**: KiCad schematics, PCB, symbol library, Gerbers/drill, BOM (`*.kicad_*`, `sym-lib-table`, `fab/`) | [CERN-OHL-P v2](LICENSE-HARDWARE) (permissive open hardware) | `LICENSE-HARDWARE` |
+| **Software**: simulator, generator scripts, visualiser (`sim/`, `scripts/`, `docs/`) | [MIT](LICENSE) | `LICENSE` |
+
+Copyright (c) 2026 kocko1. If you build on it, keep the copyright notice and license files. The source for the hardware is this repository: https://github.com/kocko1/8bit_cpu
+
 ## Credits
 
 The architecture follows Ben Eater's 8-bit breadboard computer series. This repository is an independent PCB layout and simulation of that design.
