@@ -91,12 +91,14 @@ Both `build_pcb.py` and `place_pcb.py` refuse to overwrite routed work without `
 
 ## License
 
-Copyright (c) 2026 kocko1. The whole project (hardware design files, Gerbers, BOM, simulator, scripts and visualiser) is licensed under [CC BY-NC-SA 4.0](LICENSE).
+You're free to use, modify, build, sell and build on top of this project. It is licensed in two parts:
 
-- **You may** build the board, change it, and build your own projects on top of it.
-- **Give credit**: link back to this repository and keep the copyright notice.
-- **Non-commercial only**: you may not sell it or use it for commercial purposes.
-- **Share alike**: if you share a modified version, it must use the same license.
+| What | License | File |
+|---|---|---|
+| **Hardware**: KiCad schematics, PCB, symbol library, Gerbers/drill, BOM (`*.kicad_*`, `sym-lib-table`, `fab/`) | [CERN-OHL-P v2](LICENSE-HARDWARE) (permissive open hardware) | `LICENSE-HARDWARE` |
+| **Software**: simulator, generator scripts, visualiser (`sim/`, `scripts/`, `docs/`) | [MIT](LICENSE) | `LICENSE` |
+
+Copyright (c) 2026 kocko1. If you build on it, keep the copyright notice and license files. The source for the hardware is this repository: https://github.com/kocko1/8bit_cpu
 
 ## Credits
 
